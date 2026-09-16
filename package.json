@@ -24,6 +24,7 @@
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
+    "cloudinary": "^2.11.0",
     "cookie-parser": "^1.4.7",
     "cross-env": "^10.1.0",
     "dayjs": "^1.11.23",
@@ -40,6 +41,7 @@
     "mongodb": "^7.6.0",
     "mongoose": "^9.9.5",
     "morgan": "^1.11.0",
+    "multer": "^2.4.0",
     "nodemailer": "^10.0.0",
     "tspo": "^1.0.7"
   },
@@ -55,6 +57,7 @@
     "@types/module-alias": "^2.0.4",
     "@types/mongoose": "^5.11.96",
     "@types/morgan": "^1.9.10",
+    "@types/multer": "^2.2.0",
     "@types/node": "^26.2.0",
     "@types/supertest": "^7.2.1",
     "browser-sync": "^3.0.4",

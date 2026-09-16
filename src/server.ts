@@ -18,7 +18,7 @@ import subjectRoutes from './routes/subjects';
 import quizRoutes from './routes/quizzes';
 import questionRoutes from './routes/question';
 import progressRoutes from './routes/progress';
-
+import uploadRoute from './routes/upload';
 
 /******************************************************************************
                 Setup
@@ -61,6 +61,7 @@ app.use('/api/subjects', subjectRoutes);
 app.use('/api/quizzes', quizRoutes);
 app.use('/api/questions', questionRoutes);
 app.use('/api/user/progress', progressRoutes);
+app.use('/api/upload', uploadRoute);
 
 // Add error handler
 app.use((err: Error, _: Request, res: Response, next: NextFunction) => {
