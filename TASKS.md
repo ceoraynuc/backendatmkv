@@ -2,7 +2,7 @@
 
 Taken from `docs_for_production.docx` (SRS v2.0), and checked against the current code in `frontendatmkv` and `backendatmkv` (5 Dec 2026).
 
-**Status updated on branch `claude/tasks-2026-12-05` (5 Dec 2026).** ✅ means the code is written; nothing could be run in that session (package installs were blocked), so every ✅ still needs a local `npm ci && npm run lint && npm test && npm run build`.
+**Status updated on branch `claude/tasks-2026-12-05` (5 Dec 2026).** ✅ means the code is written and CI (install, type-check, lint, tests, build, npm audit) passes; features have not yet been tried against a real database or in a browser.
 
 **Status key:** ✅ exists · 🟡 partly done (or mock data only) · ⬜ not started
 **Area:** FE = frontend (Next.js) · BE = backend (Express) · DB = MongoDB/Mongoose · OPS = DevOps
@@ -169,7 +169,7 @@ Taken from `docs_for_production.docx` (SRS v2.0), and checked against the curren
 | T13.4 | Rate limiting on auth and upload endpoints | BE | ✅ | — |
 | T13.5 | Secure token handling (httpOnly, secure, sameSite cookies) | BE/FE | 🟡 | — *Refresh token in httpOnly/secure/sameSite cookie, access token in memory* |
 | T13.6 | Helmet always on; HTTPS-only in production | BE | ✅ | — |
-| T13.7 | `npm audit` clean, Dependabot enabled | OPS | 🟡 | — *Dependabot + `npm audit` in CI; audit not run here (no network)* |
+| T13.7 | `npm audit` clean, Dependabot enabled | OPS | ✅ | — *Audit clean in CI after lock-file refresh (Next 16.5.0, patched mongoose/nodemailer)* |
 
 ## 14. Performance & Accessibility (SRS 10)
 
