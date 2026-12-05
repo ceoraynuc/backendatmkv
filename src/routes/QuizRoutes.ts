@@ -18,7 +18,7 @@ router.use(requireRole('student'));
 /** GET /api/quizzes?subjectId= — { available, upcoming, completed } */
 router.get('/', async (req: Request, res: Response) => {
   const user = currentUser(req);
-  const subjectId = optId(req.query as Record<string, unknown>, 'subjectId', 'Subject id');
+  const subjectId = optId(req.query, 'subjectId', 'Subject id');
   const me = await UserModel.findById(user.id).select('enrolledSubjects').lean();
   sendOk(res, await QuizService.listForStudent(user.id, me?.enrolledSubjects ?? [], { subjectId }));
 });

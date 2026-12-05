@@ -37,9 +37,9 @@ export async function parseMultipart(req: Request, fileField: string, maxBytes: 
     const webReq = new globalThis.Request('http://localhost/upload', {
       method: 'POST',
       headers: { 'content-type': contentType },
-      body: Readable.toWeb(req) as unknown as ReadableStream,
+      body: Readable.toWeb(req),
       duplex: 'half',
-    } as RequestInit & { duplex: 'half' });
+    });
     form = await webReq.formData();
   } catch {
     throw new RouteError(HttpStatusCodes.BAD_REQUEST, 'Could not read the uploaded form');

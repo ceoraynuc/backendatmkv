@@ -28,11 +28,11 @@ const STATES: Record<number, string> = {
 
 /** Human-readable DB connection state, used by the health endpoint. */
 export function dbState(): string {
-  return STATES[mongoose.connection.readyState as number] ?? 'unknown';
+  return STATES[mongoose.connection.readyState] ?? 'unknown';
 }
 
 export function isDbConnected(): boolean {
-  return mongoose.connection.readyState === 1;
+  return mongoose.connection.readyState === mongoose.ConnectionStates.connected;
 }
 
 export async function disconnectDB(): Promise<void> {

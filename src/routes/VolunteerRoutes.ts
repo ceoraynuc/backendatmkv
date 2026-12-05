@@ -78,7 +78,7 @@ router.get('/students', async (req: Request, res: Response) => {
   const user = currentUser(req);
   const page = getPage(req);
   const filter = studentScope(user);
-  const q = optStr(req.query as Record<string, unknown>, 'q', { max: 100 });
+  const q = optStr(req.query, 'q', { max: 100 });
   if (q) filter.name = { $regex: escapeRegex(q), $options: 'i' };
 
   const [students, total] = await Promise.all([
@@ -182,7 +182,7 @@ router.delete('/chapters/:id/videos/:videoId', async (req: Request, res: Respons
   if (user.role !== 'admin' && String(video.addedBy) !== user.id) {
     throw forbidden('You can only remove videos you added');
   }
-  chapter.videos = chapter.videos.filter((v) => String(v._id) !== videoId) as never;
+  chapter.videos = chapter.videos.filter((v) => String(v._id) !== videoId);
   await chapter.save();
   await audit(req, 'video.remove', { type: 'chapter', id: chapterId }, { videoId });
   sendOk(res, { id: videoId });
@@ -238,7 +238,7 @@ router.get('/quizzes', async (req: Request, res: Response) => {
   const user = currentUser(req);
   const page = getPage(req);
   const filter: Record<string, unknown> = user.role === 'admin' ? {} : { createdBy: user.id };
-  const subjectId = optId(req.query as Record<string, unknown>, 'subjectId', 'Subject id');
+  const subjectId = optId(req.query, 'subjectId', 'Subject id');
   if (subjectId) filter.subjectId = subjectId;
   const [items, total] = await Promise.all([
     QuizModel.find(filter).sort({ updatedAt: -1 }).skip(page.skip).limit(page.limit).populate('subjectId', 'name').lean<IQuiz[]>(),

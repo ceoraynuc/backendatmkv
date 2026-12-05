@@ -20,7 +20,7 @@ announcementRouter.use(requireAuth);
 notificationRouter.get('/', async (req: Request, res: Response) => {
   const { id } = currentUser(req);
   const page = getPage(req, 20, 50);
-  const unreadOnly = optBool(req.query as Record<string, unknown>, 'unread') === true;
+  const unreadOnly = optBool(req.query, 'unread') === true;
   const filter: Record<string, unknown> = { userId: id };
   if (unreadOnly) filter.readAt = null;
 

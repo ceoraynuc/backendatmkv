@@ -96,7 +96,7 @@ function createAuthResponse(user: IUserDocument): AuthResponse {
 
 let dummyHash: string | null = null;
 function getDummyHash(): string {
-  dummyHash ??= bcrypt.hashSync('not-a-real-password', BCRYPT_ROUNDS) as string;
+  dummyHash ??= bcrypt.hashSync('not-a-real-password', BCRYPT_ROUNDS);
   return dummyHash;
 }
 

@@ -120,7 +120,7 @@ async function listForStudent(userId: string, subjectIds: Types.ObjectId[], filt
     const subject = quiz.subjectId as unknown as { _id: Types.ObjectId; name?: string } | null;
     const stats = byQuiz.get(String(quiz._id));
     const item = {
-      ...toSummary({ ...quiz, subjectId: subject?._id ?? quiz.subjectId } as IQuiz),
+      ...toSummary({ ...quiz, subjectId: subject?._id ?? quiz.subjectId }),
       subjectName: subject?.name ?? '',
       attemptsUsed: stats?.count ?? 0,
       bestPercent: stats?.best ?? null,
@@ -181,7 +181,7 @@ async function startAttempt(userId: string, quizId: string) {
   }
   if (open) {
     // Timer ran out without a submission: close it with what we have (nothing).
-    await finalize(quiz, open as unknown as IResponse, [], now, true);
+    await finalize(quiz, open, [], now, true);
   }
 
   const used = await countSubmitted(userId, quizId);

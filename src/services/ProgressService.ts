@@ -18,7 +18,7 @@ async function getOrCreate(userId: string): Promise<IProgress> {
     { $setOnInsert: { userId } },
     { upsert: true, new: true },
   ).lean<IProgress>();
-  return progress as IProgress;
+  return progress;
 }
 
 /** Update the user's daily streak and last-active time. */
