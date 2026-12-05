@@ -1,89 +1,79 @@
-import HttpStatusCodes from '@src/common/constants/HttpStatusCodes';
-import { RouteError } from '@src/common/utils/route-errors';
-import UserModel, { IUser } from '@src/models/User.model';
+import { notFound } from '@src/common/utils/http';
+import StorageService from '@src/services/StorageService';
+import UserModel, { IUser, PRIVATE_USER_FIELDS } from '@src/models/User.model';
+import { effectiveStreak } from '@src/services/lib/streak';
 
-/******************************************************************************
-                                Constants
-******************************************************************************/
-
-const Errors = {
-  USER_NOT_FOUND: 'User not found',
-} as const;
-
-/******************************************************************************
-                                Functions
-******************************************************************************/
-
-/**
- * Get all users.
- */
-async function getAll(): Promise<Partial<IUser>[]> {
-  const users = await UserModel.find()
-    .select('-passwordHash -resetTokenHash -resetTokenExpiresAt')
-    .lean();
-
-  return users as unknown as Partial<IUser>[];
-}
-
-/**
- * Add one user.
- */
-async function addOne(user: IUser): Promise<void> {
-  await UserModel.create(user);
-}
-
-/**
- * Update one user.
- */
-async function updateOne(user: IUser & { _id?: string }): Promise<void> {
-  if (!user._id) {
-    throw new RouteError(
-      HttpStatusCodes.BAD_REQUEST,
-      'User id is required',
-    );
-  }
-
-  const updatedUser = await UserModel.findByIdAndUpdate(
-    user._id,
-    {
-      name: user.name,
-      email: user.email,
-      role: user.role,
-      status: user.status,
+/** Public profile shape returned to the owner. */
+export function toProfile(user: Partial<IUser> & { _id?: unknown }) {
+  return {
+    id: String(user._id),
+    name: user.name ?? '',
+    email: user.email ?? '',
+    role: user.role ?? 'student',
+    status: user.status ?? 'active',
+    grade: user.grade ?? null,
+    phone: user.phone ?? null,
+    city: user.city ?? null,
+    bio: user.bio ?? null,
+    avatarUrl: user.avatarUrl ?? null,
+    enrolledSubjects: (user.enrolledSubjects ?? []).map(String),
+    assignedVolunteer: user.assignedVolunteer ? String(user.assignedVolunteer) : null,
+    streak: {
+      current: effectiveStreak(user.streak, new Date()),
+      longest: user.streak?.longest ?? 0,
     },
-    { new: true, runValidators: true },
-  );
-
-  if (!updatedUser) {
-    throw new RouteError(
-      HttpStatusCodes.NOT_FOUND,
-      Errors.USER_NOT_FOUND,
-    );
-  }
+    notificationPrefs: user.notificationPrefs ?? null,
+    lastActiveAt: user.lastActiveAt ?? null,
+    joinedAt: user.created ?? null,
+  };
 }
 
-/**
- * Delete a user by their MongoDB id.
- */
-async function deleteOne(id: string): Promise<void> {
-  const deletedUser = await UserModel.findByIdAndDelete(id);
-
-  if (!deletedUser) {
-    throw new RouteError(
-      HttpStatusCodes.NOT_FOUND,
-      Errors.USER_NOT_FOUND,
-    );
+/** Uploaded avatars live in private storage: hand out a signed URL. */
+async function withAvatar(user: IUser & { _id: unknown }) {
+  const profile = toProfile(user);
+  if (user.avatarPath) {
+    try {
+      profile.avatarUrl = await StorageService.signedUrl(user.avatarPath, 24 * 3600);
+    } catch {
+      // Storage unavailable: fall back to avatarUrl (or none).
+    }
   }
+  return profile;
 }
 
-/******************************************************************************
-                                Export default
-******************************************************************************/
+async function getProfile(userId: string) {
+  const user = await UserModel.findById(userId).select(PRIVATE_USER_FIELDS).lean<IUser & { _id: unknown }>();
+  if (!user) throw notFound('User');
+  return withAvatar(user);
+}
 
-export default {
-  Errors,
-  getAll,
-  addOne,
-  updateOne,
-  delete: deleteOne,
-} as const;
+export interface ProfileUpdate {
+  name?: string;
+  grade?: string;
+  phone?: string;
+  city?: string;
+  bio?: string;
+  avatarUrl?: string;
+  enrolledSubjects?: string[];
+  notificationPrefs?: Partial<IUser['notificationPrefs']>;
+}
+
+/** Users can only edit their own profile; role/status/email are not editable here. */
+async function updateProfile(userId: string, update: ProfileUpdate) {
+  const set: Record<string, unknown> = {};
+  for (const key of ['name', 'grade', 'phone', 'city', 'bio', 'avatarUrl', 'enrolledSubjects'] as const) {
+    if (update[key] !== undefined) set[key] = update[key];
+  }
+  if (update.notificationPrefs) {
+    for (const [k, v] of Object.entries(update.notificationPrefs)) {
+      if (typeof v === 'boolean') set[`notificationPrefs.${k}`] = v;
+    }
+  }
+  const user = await UserModel.findByIdAndUpdate(userId, { $set: set }, { new: true, runValidators: true })
+    .select(PRIVATE_USER_FIELDS)
+    .lean<IUser & { _id: unknown }>();
+  if (!user) throw notFound('User');
+  return withAvatar(user);
+}
+
+export default { getProfile, updateProfile, toProfile } as const;
