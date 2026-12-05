@@ -17,15 +17,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      # TEMPORARY: resolve a fresh lock file (npm update/audit fix crash on the
-      # old one) and print it so it can be committed.
-      - run: rm package-lock.json && npx -y npm@11 install --no-fund --no-audit
-      - name: Print refreshed lock file (temporary)
-        run: |
-          echo "LOCKFILE-BEGIN"
-          gzip -9c package-lock.json | base64 -w0
-          echo
-          echo "LOCKFILE-END"
+      - run: npm ci
       - run: npm run type-check
       - run: npm run lint
       - run: npm test
