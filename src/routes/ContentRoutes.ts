@@ -32,7 +32,7 @@ function refId(value: unknown): string | null {
   if (value == null) return null;
   if (value instanceof Types.ObjectId) return value.toHexString();
   if (typeof value === 'object' && '_id' in value) {
-    const id = (value as { _id: unknown })._id;
+    const id = value._id;
     return id instanceof Types.ObjectId ? id.toHexString() : typeof id === 'string' ? id : null;
   }
   return typeof value === 'string' ? value : null;
