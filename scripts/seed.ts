@@ -109,8 +109,8 @@ async function main(): Promise<void> {
         order: j + 1,
         title,
         description: `Chapter ${j + 1} of ${s.name}.`,
-        // Placeholder lecture; replace with the real playlist videos.
-        videos: [{ title: `${title} - lecture`, youtubeId: 'dQw4w9WgXcQ', durationSeconds: 600, addedBy: volunteer._id }],
+        // Volunteers add the real lecture videos from the portal (Videos page).
+        videos: [],
       });
 
       if (j === 0) {
