@@ -37,7 +37,7 @@ describe('scoreQuiz', () => {
       { questionId: 'q1', selectedIndex: 2 },
       { questionId: 'q1', selectedIndex: 0 },
       { questionId: 'nope', selectedIndex: 1 },
-      { questionId: 'q2', selectedIndex: 0.5 as number },
+      { questionId: 'q2', selectedIndex: 0.5 },
     ]);
     expect(r.score).toBe(1);
     expect(r.answers).toHaveLength(3);

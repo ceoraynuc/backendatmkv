@@ -27,6 +27,17 @@ import { EXT_BY_KIND, safeFileName, validateUpload } from '@src/services/lib/fil
 export const uploadRouter = Router();
 export const downloadRouter = Router();
 
+/** Id of a field that is either an ObjectId or a populated document. */
+function refId(value: unknown): string | null {
+  if (value == null) return null;
+  if (value instanceof Types.ObjectId) return value.toHexString();
+  if (typeof value === 'object' && '_id' in value) {
+    const id = (value as { _id: unknown })._id;
+    return id instanceof Types.ObjectId ? id.toHexString() : typeof id === 'string' ? id : null;
+  }
+  return typeof value === 'string' ? value : null;
+}
+
 function contentDto(c: IContent & { subjectId?: unknown; chapterId?: unknown; uploadedBy?: unknown }) {
   const subject = c.subjectId as { _id?: Types.ObjectId; name?: string } | null;
   const chapter = c.chapterId as { _id?: Types.ObjectId; title?: string; order?: number } | null;
@@ -39,11 +50,11 @@ function contentDto(c: IContent & { subjectId?: unknown; chapterId?: unknown; up
     mimeType: c.mimeType,
     sizeBytes: c.sizeBytes,
     originalName: c.originalName,
-    subjectId: subject?._id ? String(subject._id) : subject ? String(subject) : null,
+    subjectId: refId(c.subjectId),
     subjectName: subject?.name ?? null,
-    chapterId: chapter?._id ? String(chapter._id) : chapter ? String(chapter) : null,
+    chapterId: refId(c.chapterId),
     chapterTitle: chapter?.title ?? null,
-    uploadedBy: uploader?._id ? String(uploader._id) : uploader ? String(uploader) : null,
+    uploadedBy: refId(c.uploadedBy),
     uploaderName: uploader?.name ?? null,
     status: c.status,
     rejectionReason: c.rejectionReason ?? null,
