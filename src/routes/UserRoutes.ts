@@ -38,7 +38,7 @@ router.put('/me', async (req: Request, res: Response) => {
     if (!Array.isArray(body.enrolledSubjects) || body.enrolledSubjects.length > 50) {
       throw badRequest('enrolledSubjects must be a list of subject ids');
     }
-    const ids = body.enrolledSubjects.map((_, i) => reqId(body.enrolledSubjects, String(i), 'Subject'));
+    const ids = body.enrolledSubjects.map((value: unknown) => reqId({ id: value }, 'id', 'Subject'));
     const found = await SubjectModel.countDocuments({ _id: { $in: ids } });
     if (found !== new Set(ids).size) throw badRequest('One or more subjects do not exist');
     update.enrolledSubjects = [...new Set(ids)];

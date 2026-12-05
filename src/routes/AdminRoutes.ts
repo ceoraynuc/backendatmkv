@@ -146,7 +146,7 @@ router.post('/volunteers/:id/students', async (req: Request, res: Response) => {
   if (!Array.isArray(body.studentIds) || body.studentIds.length === 0 || body.studentIds.length > 500) {
     throw badRequest('studentIds must be a list of 1 to 500 ids');
   }
-  const studentIds = body.studentIds.map((_, i) => reqId(body.studentIds, String(i), 'Student id'));
+  const studentIds = body.studentIds.map((value: unknown) => reqId({ id: value }, 'id', 'Student id'));
   const volunteer = await UserModel.findOne({ _id: volunteerId, role: 'volunteer' }).select('_id').lean();
   if (!volunteer) throw notFound('Volunteer');
   const result = await UserModel.updateMany(
