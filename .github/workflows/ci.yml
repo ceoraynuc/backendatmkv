@@ -19,7 +19,7 @@ jobs:
           cache: npm
       # TEMPORARY: resolve a fresh lock file (npm update/audit fix crash on the
       # old one) and print it so it can be committed.
-      - run: rm package-lock.json && (npm install --no-fund --no-audit || (grep -B5 -A25 "edgesOut" ~/.npm/_logs/*.log | tail -60; exit 1))
+      - run: rm package-lock.json && npx -y npm@11 install --no-fund --no-audit
       - name: Print refreshed lock file (temporary)
         run: |
           echo "LOCKFILE-BEGIN"
