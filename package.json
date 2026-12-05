@@ -2,9 +2,8 @@
   "name": "backend",
   "version": "0.0.0",
   "scripts": {
-    "build": "shx rm -rf dist && npm run lint && tsc --project tsconfig.prod.json && npm run build:copy-static && npm run build:make-db",
+    "build": "shx rm -rf dist && npm run lint && tsc --project tsconfig.prod.json && npm run build:copy-static",
     "build:copy-static": "shx mkdir -p dist/public dist/views && shx cp -r src/public/* dist/public && shx cp -r src/views/* dist/views",
-    "build:make-db": "shx mkdir -p dist/repos/common && shx touch dist/repos/common/database.json && echo \"{}\" > dist/repos/common/database.json",
     "clean-install": "rm -rf ./node_modules && rm -r package-lock.json && npm i",
     "dev:basic": "cross-env DOTENV_CONFIG_PATH=./config/.env.development ts-node ./src/main",
     "dev:watch": "nodemon --exec \"npm run dev:basic\" --watch ./src --ext .ts",
@@ -13,11 +12,13 @@
     "format": "prettier --write .",
     "start": "cross-env DOTENV_CONFIG_PATH=./config/.env.production node -r dotenv/config -r module-alias/register ./dist/main.js",
     "sync": "delay 1s && browser-sync start --config bs-config.js",
-    "test": "cross-env NODE_ENV=test vitest",
-    "type-check": "tsc -b --noEmit"
+    "test": "cross-env NODE_ENV=test vitest run",
+    "type-check": "tsc -b --noEmit",
+    "seed": "cross-env DOTENV_CONFIG_PATH=./config/.env.development ts-node ./scripts/seed.ts",
+    "test:watch": "cross-env NODE_ENV=test vitest"
   },
   "engines": {
-    "node": ">=16.0.0"
+    "node": ">=20.0.0"
   },
   "_moduleAliases": {
     "@src": "dist"
