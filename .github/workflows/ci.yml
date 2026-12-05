@@ -18,6 +18,14 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # TEMPORARY: apply non-breaking audit fixes and print the lock file.
+      - run: npm audit fix --no-fund || true
+      - name: Print refreshed lock file (temporary)
+        run: |
+          echo "LOCKFILE-BEGIN"
+          gzip -9c package-lock.json | base64 -w0
+          echo
+          echo "LOCKFILE-END"
       - run: npm run type-check
       - run: npm run lint
       - run: npm test
