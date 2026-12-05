@@ -1,88 +1,24 @@
-// import { isNonEmptyString, isString, isUnsignedInteger } from 'jet-validators';
-// import { parseObject, Schema, testObject } from 'jet-validators/utils';
-
-// import { transformIsDate } from '@src/common/utils/validators';
-
-// import { Entity } from './common/types';
-
-// /******************************************************************************
-//                                  Constants
-// ******************************************************************************/
-
-// const GetDefaults = (): IUser => ({
-//   id: 0,
-//   name: '',
-//   email: '',
-//   created: new Date(),
-// });
-
-// const schema: Schema<IUser> = {
-//   id: isUnsignedInteger,
-//   name: isString,
-//   email: isString,
-//   created: transformIsDate,
-// };
-
-// /******************************************************************************
-//                                   Types
-// ******************************************************************************/
-
-// /**
-//  * @entity users
-//  */
-// export type UserRole = 'student' | 'volunteer' | 'admin';
-// export type UserStatus = 'active' | 'blocked';
-
-// export interface IUser extends Entity {
-//   name: string;
-//   email: string;
-//   passwordHash?: string;
-//   role?: UserRole;
-//   status?: UserStatus;
-//   resetTokenHash?: string;
-//   resetTokenExpiresAt?: Date;
-// }
-
-// /******************************************************************************
-//                                   Setup
-// ******************************************************************************/
-
-// // Set the "parseUser" function
-// const parseUser = parseObject<IUser>(schema);
-
-// // For the APIs make sure the right fields are complete
-// const isCompleteUser = testObject<IUser>({
-//   ...schema,
-//   name: isNonEmptyString,
-//   email: isNonEmptyString,
-// });
-
-// /******************************************************************************
-//                                  Functions
-// ******************************************************************************/
-
-// /**
-//  * New user object.
-//  */
-// function new_(user?: Partial<IUser>): IUser {
-//   return parseUser({ ...GetDefaults(), ...user }, (errors) => {
-//     throw new Error('Setup new user failed ' + JSON.stringify(errors, null, 2));
-//   });
-// }
-
-// /******************************************************************************
-//                                 Export default
-// ******************************************************************************/
-
-// export default {
-//   new: new_,
-//   isComplete: isCompleteUser,
-// } as const;
-
-import mongoose, { Document, Model } from 'mongoose';
+import mongoose, { Document, Model, Types } from 'mongoose';
 
 export type UserRole = 'student' | 'volunteer' | 'admin';
 export type UserStatus = 'active' | 'blocked';
+
+export const USER_ROLES: readonly UserRole[] = ['student', 'volunteer', 'admin'];
+
+export interface IStreak {
+  current: number;
+  longest: number;
+  /** Last day (YYYY-MM-DD, UTC) with learning activity. */
+  lastActiveDay?: string;
+}
+
+export interface INotificationPrefs {
+  email: boolean;
+  newLecture: boolean;
+  newQuiz: boolean;
+  announcements: boolean;
+  questionAnswered: boolean;
+}
 
 export interface IUser {
   name: string;
@@ -90,6 +26,22 @@ export interface IUser {
   passwordHash: string;
   role: UserRole;
   status: UserStatus;
+  // profile
+  grade?: string;
+  phone?: string;
+  city?: string;
+  bio?: string;
+  avatarUrl?: string;
+  /** Storage path of an uploaded avatar (resolved to a signed URL). */
+  avatarPath?: string;
+  enrolledSubjects: Types.ObjectId[];
+  /** Volunteer responsible for this student (students only). */
+  assignedVolunteer?: Types.ObjectId | null;
+  streak: IStreak;
+  notificationPrefs: INotificationPrefs;
+  lastActiveAt?: Date;
+  /** Bumped on logout / password change to revoke refresh tokens. */
+  tokenVersion: number;
   resetTokenHash?: string;
   resetTokenExpiresAt?: Date;
   created: Date;
@@ -97,14 +49,13 @@ export interface IUser {
 
 export interface IUserDocument extends IUser, Document {}
 
+/** Fields that must never leave the server. */
+export const PRIVATE_USER_FIELDS =
+  '-passwordHash -resetTokenHash -resetTokenExpiresAt -tokenVersion';
+
 const UserSchema = new mongoose.Schema<IUserDocument>(
   {
-    name: {
-      type: String,
-      required: true,
-      trim: true,
-    },
-
+    name: { type: String, required: true, trim: true, maxlength: 100 },
     email: {
       type: String,
       required: true,
@@ -112,43 +63,52 @@ const UserSchema = new mongoose.Schema<IUserDocument>(
       lowercase: true,
       trim: true,
     },
-
-    passwordHash: {
-      type: String,
-      required: true,
-    },
-
+    passwordHash: { type: String, required: true },
     role: {
       type: String,
-      enum: ['student', 'volunteer', 'admin'],
+      enum: USER_ROLES,
       default: 'student',
+      index: true,
     },
-
-    status: {
-      type: String,
-      enum: ['active', 'blocked'],
-      default: 'active',
+    status: { type: String, enum: ['active', 'blocked'], default: 'active' },
+    grade: { type: String, trim: true, maxlength: 20 },
+    phone: { type: String, trim: true, maxlength: 30 },
+    city: { type: String, trim: true, maxlength: 80 },
+    bio: { type: String, trim: true, maxlength: 1000 },
+    avatarUrl: { type: String, trim: true, maxlength: 1000 },
+    avatarPath: { type: String, maxlength: 500 },
+    enrolledSubjects: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Subject' }],
+    assignedVolunteer: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+      index: true,
     },
-
-    resetTokenHash: {
-      type: String,
+    streak: {
+      current: { type: Number, default: 0 },
+      longest: { type: Number, default: 0 },
+      lastActiveDay: { type: String },
     },
-
-    resetTokenExpiresAt: {
-      type: Date,
+    notificationPrefs: {
+      email: { type: Boolean, default: false },
+      newLecture: { type: Boolean, default: true },
+      newQuiz: { type: Boolean, default: true },
+      announcements: { type: Boolean, default: true },
+      questionAnswered: { type: Boolean, default: true },
     },
-
-    created: {
-      type: Date,
-      default: Date.now,
-    },
+    lastActiveAt: { type: Date },
+    tokenVersion: { type: Number, default: 0 },
+    resetTokenHash: { type: String },
+    resetTokenExpiresAt: { type: Date },
+    created: { type: Date, default: Date.now },
   },
-  {
-    collection: 'users',
-  },
+  { collection: 'users' },
 );
 
+UserSchema.index({ role: 1, status: 1 });
+
 const UserModel: Model<IUserDocument> =
-  mongoose.models.User || mongoose.model<IUserDocument>('User', UserSchema);
+  (mongoose.models.User as Model<IUserDocument>) ||
+  mongoose.model<IUserDocument>('User', UserSchema);
 
 export default UserModel;
