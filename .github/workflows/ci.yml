@@ -19,7 +19,7 @@ jobs:
           cache: npm
       - run: npm ci
       # TEMPORARY: apply non-breaking audit fixes and print the lock file.
-      - run: npm audit fix --no-fund || true
+      - run: npm update --no-fund
       - name: Print refreshed lock file (temporary)
         run: |
           echo "LOCKFILE-BEGIN"
