@@ -1,253 +1,193 @@
-import HttpStatusCodes from '@src/common/constants/HttpStatusCodes';
-import AuthService from '@src/services/AuthService';
+import { CookieOptions, Request, Response, Router } from 'express';
 
-import { Req, Res } from './common/express-types';
-
-/******************************************************************************
-                              Types
-******************************************************************************/
-
-type RegisterBody = {
-  name?: string;
-  email?: string;
-  password?: string;
-  role?: 'student' | 'volunteer' | 'admin';
-};
-
-type LoginBody = {
-  email?: string;
-  password?: string;
-};
-
-type RefreshBody = {
-  refreshToken?: string;
-};
-
-
-type ForgotPasswordBody = {
-  email?: string;
-};
-
-type ResetPasswordBody = {
-  token?: string;
-  newPassword?: string;
-};
+import Config from '@src/common/config';
+import { ADMIN_COOKIE, verifyAccessToken } from '@src/common/middleware/authMiddleware';
+import { authLimiter } from '@src/common/middleware/security';
+import { badRequest, forbidden, sendOk } from '@src/common/utils/http';
+import { optStr, reqEmail, reqStr } from '@src/common/utils/validate';
+import { getSetting } from '@src/services/SettingsService';
+import AuthService, {
+  AuthResponse,
+  REFRESH_TOKEN_TTL_MS,
+  validatePasswordStrength,
+} from '@src/services/AuthService';
 
 /******************************************************************************
-                              Helpers
+  /api/auth
+  The access token is returned in the JSON body (keep it in memory on the
+  client). The refresh token is only ever sent as an httpOnly cookie.
 ******************************************************************************/
 
-function isValidEmail(email: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+export const REFRESH_COOKIE = 'mkv_refresh';
+
+function cookieBase(): CookieOptions {
+  return {
+    httpOnly: true,
+    secure: Config.isProduction,
+    // Frontend (Vercel) and API (Hostinger) may be on different sites in
+    // production, which requires SameSite=None + Secure.
+    sameSite: Config.isProduction ? 'none' : 'lax',
+    path: '/api/auth',
+  };
+}
+
+function setRefreshCookie(res: Response, token: string): void {
+  res.cookie(REFRESH_COOKIE, token, { ...cookieBase(), maxAge: REFRESH_TOKEN_TTL_MS });
+}
+
+function clearAuthCookies(res: Response): void {
+  res.clearCookie(REFRESH_COOKIE, cookieBase());
+  res.clearCookie(ADMIN_COOKIE, { path: '/' });
+}
+
+function readRefreshToken(req: Request): string | undefined {
+  const cookies = req.cookies as Record<string, string> | undefined;
+  const fromCookie = cookies?.[REFRESH_COOKIE];
+  if (fromCookie) return fromCookie;
+  return optStr(req.body as Record<string, unknown>, 'refreshToken', { max: 2000 });
+}
+
+function respondWithSession(res: Response, result: AuthResponse, status = 200): void {
+  setRefreshCookie(res, result.refreshToken);
+  sendOk(res, { user: result.user, accessToken: result.accessToken }, status);
+}
+
+function checkPassword(password: string): void {
+  const problem = validatePasswordStrength(password);
+  if (problem) throw badRequest(problem);
 }
 
 /******************************************************************************
-                              Register
+                                 Handlers
 ******************************************************************************/
 
-/**
- * Register a new user.
- *
- * @route POST /api/auth/register
- */
-async function register(req: Req, res: Res) {
-  const { name, email, password, role } = req.body as RegisterBody;
+/** POST /api/auth/register — students only. */
+async function register(req: Request, res: Response) {
+  const body = req.body as Record<string, unknown>;
+  const name = reqStr(body, 'name', { max: 100, label: 'Name' });
+  const email = reqEmail(body);
+  const password = reqStr(body, 'password', { max: 200, label: 'Password' });
+  const grade = optStr(body, 'grade', { max: 20, label: 'Grade' });
+  checkPassword(password);
 
-  if (!name?.trim() || !email?.trim() || !password) {
-    return res.status(HttpStatusCodes.BAD_REQUEST).json({
-      error: 'Name, email and password are required',
-    });
+  if (!(await getSetting('registrationOpen', true))) {
+    throw forbidden('Registration is closed right now');
   }
 
-  if (!isValidEmail(email)) {
-    return res.status(HttpStatusCodes.BAD_REQUEST).json({
-      error: 'Invalid email address',
-    });
-  }
-
-  if (password.length < 8) {
-    return res.status(HttpStatusCodes.BAD_REQUEST).json({
-      error: 'Password must be at least 8 characters',
-    });
-  }
-
-  const userRole = role ?? 'student';
-
-  if (!['student', 'volunteer', 'admin'].includes(userRole)) {
-    return res.status(HttpStatusCodes.BAD_REQUEST).json({
-      error: 'Invalid role',
-    });
-  }
-
-  const result = await AuthService.register(
-    name.trim(),
-    email.trim().toLowerCase(),
-    password,
-    userRole,
-  );
-
-  return res.status(HttpStatusCodes.CREATED).json(result);
+  const result = await AuthService.register(name, email, password, { grade });
+  respondWithSession(res, result, 201);
 }
 
-/******************************************************************************
-                                Login
-******************************************************************************/
+/** POST /api/auth/login */
+async function login(req: Request, res: Response) {
+  const body = req.body as Record<string, unknown>;
+  const email = reqEmail(body);
+  const password = reqStr(body, 'password', { max: 200, label: 'Password' });
 
-/**
- * Login user.
- *
- * @route POST /api/auth/login
- */
-async function login(req: Req, res: Res) {
-  const { email, password } = req.body as LoginBody;
-
-  if (!email?.trim() || !password) {
-    return res.status(HttpStatusCodes.BAD_REQUEST).json({
-      error: 'Email and password are required',
-    });
-  }
-
-  const result = await AuthService.login(
-    email.trim().toLowerCase(),
-    password,
-  );
-
-  return res.status(HttpStatusCodes.OK).json(result);
+  const result = await AuthService.login(email, password);
+  respondWithSession(res, result);
 }
 
+/** POST /api/auth/admin-login — legacy server-rendered admin pages. */
+async function adminLogin(req: Request, res: Response) {
+  const body = req.body as Record<string, unknown>;
+  const email = reqEmail(body);
+  const password = reqStr(body, 'password', { max: 200, label: 'Password' });
 
-/**
- * Login admin.
- *
- * @route POST /api/auth/login
- */
-
-async function adminLogin(req: Req, res: Res) {
-  const { email, password } = req.body as LoginBody;
-
-  if (!email?.trim() || !password) {
-    return res.status(HttpStatusCodes.BAD_REQUEST).json({
-      error: 'Email and password are required',
-    });
-  }
-
-  const result = await AuthService.login(
-    email.trim().toLowerCase(),
-    password,
-  );
+  const result = await AuthService.login(email, password);
 
   if (result.user.role !== 'admin') {
-    return res.status(HttpStatusCodes.FORBIDDEN).json({
-      error: 'Admin access required',
-    });
+    throw forbidden('Admin access required');
   }
 
-  res.cookie('admin_access_token', result.accessToken, {
+  res.cookie(ADMIN_COOKIE, result.accessToken, {
     httpOnly: true,
     sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
+    secure: Config.isProduction,
     maxAge: 15 * 60 * 1000,
+    path: '/',
   });
 
-  return res.status(HttpStatusCodes.OK).json({
-    message: 'Admin login successful',
-    user: result.user,
+  setRefreshCookie(res, result.refreshToken);
+  sendOk(res, { message: 'Admin login successful', user: result.user });
+}
+
+/** POST /api/auth/refresh — rotates the refresh token. */
+async function refresh(req: Request, res: Response) {
+  const token = readRefreshToken(req);
+  if (!token) {
+    res.status(401).json({ success: false, error: 'Refresh token is required' });
+    return;
+  }
+
+  try {
+    const result = await AuthService.refresh(token);
+    respondWithSession(res, result);
+  } catch (err) {
+    clearAuthCookies(res);
+    throw err;
+  }
+}
+
+/** POST /api/auth/logout — revokes refresh tokens and clears cookies. */
+async function logout(req: Request, res: Response) {
+  const authHeader = req.headers.authorization;
+  const user = authHeader?.startsWith('Bearer ')
+    ? verifyAccessToken(authHeader.substring(7))
+    : null;
+
+  if (user) {
+    await AuthService.revokeTokens(user.id);
+  } else {
+    await AuthService.logoutWithRefreshToken(readRefreshToken(req));
+  }
+
+  clearAuthCookies(res);
+  sendOk(res, { message: 'Logged out' });
+}
+
+/** POST /api/auth/forgot-password */
+async function forgotPassword(req: Request, res: Response) {
+  const body = req.body as Record<string, unknown>;
+  const email = reqEmail(body);
+  const adminPortal = body.portal === 'admin';
+
+  await AuthService.forgotPassword(email, {
+    adminPortal,
+    origin: `${req.protocol}://${req.get('host') ?? ''}`,
   });
-}
 
-
-/******************************************************************************
-                            Refresh Token
-******************************************************************************/
-
-/**
- * Refresh access token.
- *
- * @route POST /api/auth/refresh
- */
-async function refresh(req: Req, res: Res) {
-  const { refreshToken } = req.body as RefreshBody;
-
-  if (!refreshToken) {
-    return res.status(HttpStatusCodes.BAD_REQUEST).json({
-      error: 'Refresh token is required',
-    });
-  }
-
-  const result = await AuthService.refresh(refreshToken);
-
-  return res.status(HttpStatusCodes.OK).json(result);
-}
-
-
-/****************************************************************************** 
-                            Forgot Password
-******************************************************************************/
-
-/**
- * Request password reset.
- *
- * @route POST /api/auth/forgot-password
- */
-async function forgotPassword(req: Req, res: Res) {
-  const { email } = req.body as ForgotPasswordBody;
-
-  if (!email?.trim()) {
-    return res.status(HttpStatusCodes.BAD_REQUEST).json({
-      error: 'Email is required',
-    });
-  }
-
-  const resetToken = await AuthService.forgotPassword(
-    email.trim().toLowerCase(),
-  );
-
-  return res.status(HttpStatusCodes.OK).json({
-    message: 'If the email exists, a password reset link has been generated.',
-    resetToken,
+  // Same answer whether or not the email exists.
+  sendOk(res, {
+    message: 'If the email exists, a password reset link has been sent.',
   });
 }
 
-/****************************************************************************** 
-                            Reset Password
-******************************************************************************/
-
-/**
- * Reset password.
- *
- * @route POST /api/auth/reset-password
- */
-async function resetPassword(req: Req, res: Res) {
-  const { token, newPassword } = req.body as ResetPasswordBody;
-
-  if (!token || !newPassword) {
-    return res.status(HttpStatusCodes.BAD_REQUEST).json({
-      error: 'Token and new password are required',
-    });
-  }
-
-  if (newPassword.length < 8) {
-    return res.status(HttpStatusCodes.BAD_REQUEST).json({
-      error: 'Password must be at least 8 characters',
-    });
-  }
+/** POST /api/auth/reset-password */
+async function resetPassword(req: Request, res: Response) {
+  const body = req.body as Record<string, unknown>;
+  const token = reqStr(body, 'token', { max: 200, label: 'Token' });
+  const newPassword = reqStr(body, 'newPassword', { max: 200, label: 'New password' });
+  checkPassword(newPassword);
 
   await AuthService.resetPassword(token, newPassword);
-
-  return res.status(HttpStatusCodes.OK).json({
-    message: 'Password reset successfully',
-  });
+  clearAuthCookies(res);
+  sendOk(res, { message: 'Password reset successfully' });
 }
 
 /******************************************************************************
-                                Export
+                                  Router
 ******************************************************************************/
 
-export default {
-  register,
-  login,
-  adminLogin,
-  refresh,
-  forgotPassword,
-  resetPassword,
-} as const;
+const authRouter = Router();
+
+authRouter.post('/register', authLimiter, register);
+authRouter.post('/login', authLimiter, login);
+authRouter.post('/admin-login', authLimiter, adminLogin);
+authRouter.post('/refresh', refresh);
+authRouter.post('/logout', logout);
+authRouter.post('/forgot-password', authLimiter, forgotPassword);
+authRouter.post('/reset-password', authLimiter, resetPassword);
+
+export { setRefreshCookie };
+export default authRouter;

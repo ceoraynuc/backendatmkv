@@ -1,25 +1,20 @@
-import jetPaths from 'jet-paths';
-
+/** Mount points of the API routers (see src/routes/apiRouter.ts). */
 const Paths = {
   _: '/api',
-
-  Auth: {
-    _: '/auth',
-    Register: '/register',
-    Login: '/login',
-    Refresh: '/refresh',
-    ForgotPassword: '/forgot-password',
-    ResetPassword: '/reset-password',
-  },
-
-  Users: {
-    _: '/users',
-    Get: '/all',
-    Add: '/add',
-    Update: '/update',
-    Delete: '/delete/:id',
-  },
+  Health: '/health',
+  Auth: '/auth',
+  User: '/user',
+  Subjects: '/subjects',
+  Chapters: '/chapters',
+  Quizzes: '/quizzes',
+  Student: '/student',
+  Downloads: '/downloads',
+  Notifications: '/notifications',
+  Announcements: '/announcements',
+  Questions: '/questions',
+  Volunteer: '/volunteer',
+  Admin: '/admin',
+  Docs: '/docs',
 } as const;
 
-export const JetPaths = jetPaths(Paths);
 export default Paths;

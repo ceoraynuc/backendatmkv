@@ -1,23 +1,21 @@
+import mongoose from 'mongoose';
 import supertest, { Test } from 'supertest';
 import TestAgent from 'supertest/lib/agent';
 import { beforeAll } from 'vitest';
 
-import MockOrm from '@src/repos/MockOrm';
 import app from '@src/server';
 
 /******************************************************************************
-                                    Run
+  Route tests run without a database: queries fail fast instead of waiting
+  for a connection, so only behaviour before the first query is tested here
+  (auth guards, validation, CORS, error format).
 ******************************************************************************/
 
 let agent: TestAgent<Test>;
 
-beforeAll(async () => {
+beforeAll(() => {
+  mongoose.set('bufferCommands', false);
   agent = supertest.agent(app);
-  await MockOrm.cleanDb();
 });
-
-/******************************************************************************
-                                    Export
-******************************************************************************/
 
 export { agent };
