@@ -61,7 +61,7 @@
     "browser-sync": "^3.0.4",
     "concurrently": "^9.2.4",
     "delay-cli": "^3.0.0",
-    "eslint": "^9.39.5",
+    "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-n": "^18.3.0",
     "find": "^0.3.0",
