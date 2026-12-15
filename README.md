@@ -90,3 +90,16 @@ Seeded logins are printed by the seed script (`admin@mkv.local`, `volunteer@mkv.
 - [ ] `./scripts/smoke-test.sh` passes against production
 - [ ] Log in as each role and run: register → login → quiz → progress → download
 - [ ] Default seed passwords changed or seed accounts removed
+
+
+## Deploy on Vercel (backend)
+
+This repo can run on Vercel as one serverless function: `api/index.js` loads the compiled Express app from `dist/` (built by `npm run build`) and reuses one MongoDB connection; `vercel.json` sends every path to it.
+
+1. vercel.com → Add New → Project → import `ceoraynuc/backendatmkv`. Framework preset: **Other** (the settings come from `vercel.json`).
+2. Environment variables (Settings → Environment Variables), same names as `config/.env.example`:
+   `MONGODB_URI` (MongoDB Atlas; allow access from anywhere `0.0.0.0/0`, since Vercel IPs change), `JWT_SECRET`, `FRONTEND_URL` (the frontend's Vercel URL, for CORS), `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `SUPABASE_BUCKET`, `UPLOAD_MAX_MB`, `EMAIL_USER`, `EMAIL_PASS`, `EMAIL_NOTIFICATIONS_ENABLED`. `NODE_ENV`/`PORT` are set automatically.
+3. Deploy. Check `https://<project>.vercel.app/api/health` → `{"status":"ok","db":"connected"}`.
+4. In the frontend project (ceoraynuc/frontendatmkv) set `NEXT_PUBLIC_API_URL=https://<project>.vercel.app/api` and redeploy it.
+
+Hostinger + PM2 (`npm start`) still works as before.
