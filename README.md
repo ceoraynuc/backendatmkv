@@ -103,3 +103,6 @@ This repo can run on Vercel as one serverless function: `api/index.js` loads the
 4. In the frontend project (ceoraynuc/frontendatmkv) set `NEXT_PUBLIC_API_URL=https://<project>.vercel.app/api` and redeploy it.
 
 Hostinger + PM2 (`npm start`) still works as before.
+
+## Hosting
+Git import on Vercel, Railway or Render: see [HOSTING.md](HOSTING.md).
